@@ -1,13 +1,12 @@
-
 <style>
     #mpBien, .mp-panel {
         max-width: 100% !important;
-        overflow: hidden !important; 
+        overflow: hidden !important;
     }
 
     .tb-table-wrap {
         width: 100% !important;
-        max-height: calc(100vh - 220px) !important; /* Limita la altura para no empujar la pantalla */
+        max-height: calc(100vh - 220px) !important;
         overflow-x: auto !important;
         overflow-y: auto !important;
         display: block !important;
@@ -27,19 +26,19 @@
         position: sticky !important;
         top: 0 !important;
         z-index: 10 !important;
-        background-color: #0f172a !important; 
+        background-color: #0f172a !important;
         box-shadow: 0 1px 2px rgba(0,0,0,0.5);
     }
 
-    .tb-table th, 
+    .tb-table th,
     .tb-table td {
         white-space: nowrap !important;
         padding: 8px 12px !important;
     }
 
     .tb-table-wrap::-webkit-scrollbar {
-        height: 12px !important; 
-        width: 10px !important;  
+        height: 12px !important;
+        width: 10px !important;
     }
 
     .tb-table-wrap::-webkit-scrollbar-track {
@@ -53,12 +52,11 @@
     }
 
     .tb-table-wrap::-webkit-scrollbar-thumb:hover {
-        background: #3b82f6 !important; 
+        background: #3b82f6 !important;
     }
 </style>
 
 <section class="mp-panel" id="mpBien" hidden>
-    <!-- Cabecera del Módulo -->
     <div class="mp-panel-header d-flex align-items-center mb-3">
         <svg viewBox="0 0 24 24" width="24" height="24" class="me-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
@@ -68,7 +66,6 @@
         <h4 class="m-0 font-weight-bold">Gestión de Bienes</h4>
     </div>
 
-    <!-- Barra de Herramientas -->
     <div class="tb-bar" role="toolbar" aria-label="Acciones de bienes">
         <button type="button" class="tb-btn" data-acc="nuevo" title="Nuevo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         <button type="button" class="tb-btn" data-acc="editar" title="Editar"><svg viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></button>
@@ -79,12 +76,12 @@
         <button type="button" class="tb-btn" data-acc="salir" title="Salir"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg></button>
     </div>
 
-    <!-- Buscador y Filtro por Sala -->
-    <div class="tb-search d-flex align-items-center gap-3">
+    <div class="tb-search d-flex align-items-center gap-3 flex-wrap">
         <div class="flex-grow-1 d-flex align-items-center gap-2">
             <label for="txtBuscarBien" class="m-0 fw-bold">BUSCAR:</label>
             <input type="text" id="txtBuscarBien" autocomplete="off" placeholder="Escriba para filtrar...">
         </div>
+
         <div class="d-flex align-items-center gap-2 ms-auto">
             <label for="cboFiltroSala" class="m-0 fw-bold">Sala:</label>
             <select id="cboFiltroSala" class="form-select form-select-sm w-auto">
@@ -93,7 +90,15 @@
         </div>
     </div>
 
-    <!-- Tabla con Scroll Fijo -->
+    <div class="d-flex align-items-center mt-2 mb-3">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="chkMostrarDesactivados">
+            <label class="form-check-label" for="chkMostrarDesactivados">
+                Mostrar bienes fuera de servicio
+            </label>
+        </div>
+    </div>
+
     <div class="tb-table-wrap">
         <table class="tb-table" id="tblBien">
             <thead>
@@ -122,7 +127,6 @@
     </div>
 </section>
 
-<!-- Modal Registrar / Editar Bien -->
 <div class="modal fade" id="modalBien" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">

@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", function () {
     (function () {
         var panelBien = document.getElementById("mpBien") || document;
@@ -6,6 +5,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var tblBody = document.getElementById("tbody_bien") || document.querySelector("#tblBien tbody");
         var txtBuscar = document.getElementById("txtBuscarBien");
         var cboFiltroSala = document.getElementById("cboFiltroSala");
+        var chkMostrarDesactivados = document.getElementById("chkMostrarDesactivados");
 
         var bienCache = [];
         var bienSeleccionado = null;
@@ -105,7 +105,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             tblBody.innerHTML = lista.map(item => {
-                var activo = Number(item.st_registro) === 1;
+                var activo = Number(item.st_registro) === 1 || item.st_registro == null;
 
                 return `
                     <tr data-id="${esc(item.idBien)}" style="cursor:pointer;">
@@ -193,20 +193,24 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
 
-        function aplicarFiltros() {
-            var q = txtBuscar ? txtBuscar.value.trim().toLowerCase() : "";
-            var idSalaSel = cboFiltroSala ? cboFiltroSala.value : "";
+       function aplicarFiltros() {
+           var q = txtBuscar ? txtBuscar.value.trim().toLowerCase() : "";
+           var idSalaSel = cboFiltroSala ? cboFiltroSala.value : "";
+           var mostrarDesactivados = chkMostrarDesactivados ? chkMostrarDesactivados.checked : false;
 
-            var filtrados = bienCache.filter(item => {
-                var texto = Object.values(item).join(" ").toLowerCase();
-                var coincideTexto = !q || texto.includes(q);
-                var coincideSala = !idSalaSel || String(item.idSala) === String(idSalaSel);
-                return coincideTexto && coincideSala;
-            });
+           var filtrados = bienCache.filter(item => {
+               var activo = Number(item.st_registro) === 1 || item.st_registro == null;
+               var texto = Object.values(item).join(" ").toLowerCase();
+               var coincideTexto = !q || texto.includes(q);
+               var coincideSala = !idSalaSel || String(item.idSala) === String(idSalaSel);
+               var coincideEstado = mostrarDesactivados ? !activo : true;
 
-            pintarBien(filtrados);
-        }
+               return coincideTexto && coincideSala && coincideEstado;
+           });
 
+           pintarBien(filtrados);
+       }
+       
         function mostrarModal(titulo, esSoloLectura) {
             var title = document.getElementById("modalBienTitle");
             if (title) title.textContent = titulo;
@@ -259,7 +263,6 @@ document.addEventListener("DOMContentLoaded", function () {
             var idModelo = document.getElementById("cboModelo")?.value;
             var idEstado = document.getElementById("cboEstado")?.value;
 
-            // VALIDACIÓN DE CAMPOS OBLIGATORIOS
             if (!cbi) {
                 Alert.advertencia("Campo requerido", "El CBI es obligatorio.");
                 return;
@@ -270,10 +273,6 @@ document.addEventListener("DOMContentLoaded", function () {
             }
             if (!idSala) {
                 Alert.advertencia("Campo requerido", "Debe seleccionar una sala.");
-                return;
-            }
-            if (!idGrupo) {
-                Alert.advertencia("Campo requerido", "Debe seleccionar un grupo.");
                 return;
             }
             if (!idTipo) {
@@ -339,42 +338,146 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
 
+        function crearModalDesactivacion() {
+            if (document.getElementById("modalDesactivarBien")) return;
+
+            var modalHTML = `
+                <div class="modal fade" id="modalDesactivarBien" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Desactivar bien</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p id="textoBienDesactivar" class="mb-3"></p>
+
+                                <div class="mb-3">
+                                    <label for="cboMotivoDesactivacion" class="form-label">Motivo de desactivación</label>
+                                    <select id="cboMotivoDesactivacion" class="form-select">
+                                        <option value="">-- Seleccione un motivo --</option>
+                                        <option value="FUERA_SERVICIO">Fuera de servicio</option>
+                                        <option value="OTRO">Otro motivo</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="txtDescripcionDesactivacion" class="form-label">Descripción del motivo</label>
+                                    <textarea id="txtDescripcionDesactivacion" class="form-control" rows="3" maxlength="1000" placeholder="Explique el motivo de la desactivación"></textarea>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="button" class="btn btn-danger" id="btnConfirmarDesactivacion">Confirmar desactivación</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.body.insertAdjacentHTML("beforeend", modalHTML);
+
+            document.getElementById("btnConfirmarDesactivacion")?.addEventListener("click", guardarDesactivacion);
+        }
+
+        function abrirModalDesactivacion(id) {
+            var item = bienCache.find(g => String(g.idBien) === String(id));
+            if (!item) return;
+
+            crearModalDesactivacion();
+
+            var motivo = document.getElementById("cboMotivoDesactivacion");
+            var descripcion = document.getElementById("txtDescripcionDesactivacion");
+            var texto = document.getElementById("textoBienDesactivar");
+
+            if (motivo) motivo.value = "";
+            if (descripcion) descripcion.value = "";
+            if (texto) texto.textContent = `Está por desactivar el bien: ${item.descripcion}`;
+
+            var modalEl = document.getElementById("modalDesactivarBien");
+            (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+        }
+
+        async function guardarDesactivacion() {
+            var item = bienCache.find(g => String(g.idBien) === String(idBienDesactivacion));
+            var motivo = document.getElementById("cboMotivoDesactivacion")?.value;
+            var descripcion = document.getElementById("txtDescripcionDesactivacion")?.value.trim();
+
+            if (!motivo) {
+                Alert.advertencia("Campo requerido", "Seleccione el motivo de la desactivación.");
+                return;
+            }
+
+            if (!descripcion) {
+                Alert.advertencia("Campo requerido", "Escriba una descripción del motivo.");
+                return;
+            }
+
+            if (!item) {
+                Alert.error("Error", "No se encontró el bien seleccionado.");
+                return;
+            }
+
+            await enviarCambioEstado(item.idBien, false, motivo, descripcion);
+        }
+
+        var idBienDesactivacion = null;
+
+        async function enviarCambioEstado(id, activar, motivo = null, descripcion = null) {
+            var accion = activar ? "activar" : "desactivar";
+
+            try {
+                var res = await fetch(activar ? "/bienes/activar" : "/bienes/eliminar", {
+                    method: "POST",
+                    headers: {
+                        "X-CSRF-TOKEN": getCsrfToken(),
+                        "Content-Type": "application/json",
+                        Accept: "application/json"
+                    },
+                    body: JSON.stringify({
+                        idBien: id,
+                        motivo: motivo,
+                        descripcion: descripcion
+                    })
+                });
+
+                var data = await res.json();
+
+                if (data.ok) {
+                    bienSeleccionado = null;
+
+                    if (!activar) {
+                        var modalEl = document.getElementById("modalDesactivarBien");
+                        if (modalEl) bootstrap.Modal.getInstance(modalEl)?.hide();
+                    }
+
+                    Alert.exito(activar ? "Activado" : "Desactivado", data.msg || `Bien ${accion}do correctamente.`, async function () {
+                        await listarBien();
+                    });
+                } else {
+                    Alert.error("Error", data.msg || `Error al ${accion} el bien.`);
+                }
+            } catch (err) {
+                console.error("Error al cambiar estado:", err);
+                Alert.error("Error de conexión", "Error de conexión con el servidor.");
+            }
+        }
+
         function cambiarEstadoBien(id, activar) {
             var item = bienCache.find(g => String(g.idBien) === String(id));
             if (!item) return;
 
-            var accion = activar ? "activar" : "desactivar";
-            var titulo = activar ? "¿Activar registro?" : "¿Desactivar registro?";
-            var mensaje = activar
-                ? `¿Está seguro de activar el bien "${item.descripcion}"?`
-                : `¿Está seguro de desactivar el bien "${item.descripcion}"?`;
+            if (!activar) {
+                idBienDesactivacion = id;
+                abrirModalDesactivacion(id);
+                return;
+            }
+
+            var titulo = "¿Activar registro?";
+            var mensaje = `¿Está seguro de activar el bien "${item.descripcion}"?`;
 
             Alert.confirmar(titulo, mensaje, async function () {
-                try {
-                    var res = await fetch(activar ? "/bienes/activar" : "/bienes/eliminar", {
-                        method: "POST",
-                        headers: {
-                            "X-CSRF-TOKEN": getCsrfToken(),
-                            "Content-Type": "application/json",
-                            Accept: "application/json"
-                        },
-                        body: JSON.stringify({ idBien: id })
-                    });
-
-                    var data = await res.json();
-
-                    if (data.ok) {
-                        bienSeleccionado = null;
-                        Alert.exito(activar ? "Activado" : "Desactivado", data.msg || `Bien ${accion}do correctamente.`, async function () {
-                            await listarBien();
-                        });
-                    } else {
-                        Alert.error("Error", data.msg || `Error al ${accion} el bien.`);
-                    }
-                } catch (err) {
-                    console.error("Error al cambiar estado:", err);
-                    Alert.error("Error de conexión", "Error de conexión con el servidor.");
-                }
+                await enviarCambioEstado(id, true);
             });
         }
 
@@ -444,6 +547,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (txtBuscar) txtBuscar.addEventListener("keyup", aplicarFiltros);
         if (cboFiltroSala) cboFiltroSala.addEventListener("change", aplicarFiltros);
+        if (chkMostrarDesactivados) chkMostrarDesactivados.addEventListener("change", aplicarFiltros);
 
         document.getElementById("btnGuardarBien")?.addEventListener("click", e => { e.preventDefault(); guardarBien(); });
         document.getElementById("formBien")?.addEventListener("submit", e => { e.preventDefault(); guardarBien(); });

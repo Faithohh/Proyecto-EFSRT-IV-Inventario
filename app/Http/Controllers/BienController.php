@@ -195,26 +195,58 @@ class BienController extends Controller
     {
         try {
             $idBien = $request->input('idBien');
+            $motivo = $request->input('motivo');
+            $descripcion = trim($request->input('descripcion', ''));
             $idUsuario = Session::get('idUsuario', 'ADMIN');
 
             if (empty($idBien)) {
                 return response()->json(['ok' => false, 'msg' => 'ID de bien no proporcionado'], 400);
             }
 
-            $bien = DB::table('bien')->where('idBien', $idBien)->first();
-
-            if (!$bien) {
-                return response()->json(['ok' => false, 'msg' => 'Bien no encontrado'], 404);
+            if (!in_array($motivo, ['FUERA_SERVICIO', 'OTRO'], true)) {
+                return response()->json(['ok' => false, 'msg' => 'Selecciona un motivo válido'], 422);
             }
 
-            DB::table('bien')->where('idBien', $idBien)->update([
-                'st_registro' => 0,
-                'idUsuarioModifica' => $idUsuario,
-                'fechaModificacion' => now(),
-                'pcTerminalModifica' => $request->ip()
-            ]);
+            if (empty($descripcion)) {
+                return response()->json(['ok' => false, 'msg' => 'Escribe una descripción del motivo'], 422);
+            }
+
+            DB::transaction(function () use ($idBien, $motivo, $descripcion, $idUsuario, $request) {
+                $bien = DB::table('bien')
+                    ->where('idBien', $idBien)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$bien) {
+                    throw new \RuntimeException('Bien no encontrado');
+                }
+
+                if ((int) $bien->st_registro === 0) {
+                    throw new \RuntimeException('El bien ya se encuentra desactivado');
+                }
+
+                $fechaAhora = now();
+
+                DB::table('historial_desactivacion_bien')->insert([
+                    'idBien' => $idBien,
+                    'motivo' => $motivo,
+                    'descripcion' => $descripcion,
+                    'idUsuario' => $idUsuario,
+                    'fechaDesactivacion' => $fechaAhora,
+                    'pcTerminal' => $request->ip()
+                ]);
+
+                DB::table('bien')->where('idBien', $idBien)->update([
+                    'st_registro' => 0,
+                    'idUsuarioModifica' => $idUsuario,
+                    'fechaModificacion' => $fechaAhora,
+                    'pcTerminalModifica' => $request->ip()
+                ]);
+            });
 
             return response()->json(['ok' => true, 'msg' => 'Bien desactivado correctamente']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'msg' => $e->getMessage()], 400);
         } catch (\Exception $e) {
             return response()->json(['ok' => false, 'msg' => 'Error al desactivar el bien: ' . $e->getMessage()], 500);
         }
@@ -230,20 +262,48 @@ class BienController extends Controller
                 return response()->json(['ok' => false, 'msg' => 'ID de bien no proporcionado'], 400);
             }
 
-            $bien = DB::table('bien')->where('idBien', $idBien)->first();
+            DB::transaction(function () use ($idBien, $idUsuario, $request) {
+                $bien = DB::table('bien')
+                    ->where('idBien', $idBien)
+                    ->lockForUpdate()
+                    ->first();
 
-            if (!$bien) {
-                return response()->json(['ok' => false, 'msg' => 'Bien no encontrado'], 404);
-            }
+                if (!$bien) {
+                    throw new \RuntimeException('Bien no encontrado');
+                }
 
-            DB::table('bien')->where('idBien', $idBien)->update([
-                'st_registro' => 1,
-                'idUsuarioModifica' => $idUsuario,
-                'fechaModificacion' => now(),
-                'pcTerminalModifica' => $request->ip()
-            ]);
+                if ((int) $bien->st_registro === 1 || $bien->st_registro === null) {
+                    throw new \RuntimeException('El bien ya se encuentra activado');
+                }
+
+                $fechaAhora = now();
+
+                DB::table('bien')->where('idBien', $idBien)->update([
+                    'st_registro' => 1,
+                    'idUsuarioModifica' => $idUsuario,
+                    'fechaModificacion' => $fechaAhora,
+                    'pcTerminalModifica' => $request->ip()
+                ]);
+
+                $historial = DB::table('historial_desactivacion_bien')
+                    ->where('idBien', $idBien)
+                    ->whereNull('fechaReactivacion')
+                    ->orderByDesc('idHistorial')
+                    ->first();
+
+                if ($historial) {
+                    DB::table('historial_desactivacion_bien')
+                        ->where('idHistorial', $historial->idHistorial)
+                        ->update([
+                            'fechaReactivacion' => $fechaAhora,
+                            'idUsuarioReactivacion' => $idUsuario
+                        ]);
+                }
+            });
 
             return response()->json(['ok' => true, 'msg' => 'Bien activado correctamente']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'msg' => $e->getMessage()], 400);
         } catch (\Exception $e) {
             return response()->json(['ok' => false, 'msg' => 'Error al activar el bien: ' . $e->getMessage()], 500);
         }

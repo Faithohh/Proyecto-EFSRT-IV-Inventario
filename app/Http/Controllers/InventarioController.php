@@ -69,14 +69,6 @@ class InventarioController extends Controller
 
         $idsBienes = $bienes->pluck('idBien')->all();
 
-        $detallesExistentes = DB::table('inventario_detalle')
-            ->where('idInventario', $idInventario)
-            ->pluck('idBien')
-            ->map(function ($idBien) {
-                return (string) $idBien;
-            })
-            ->all();
-
         DB::table('inventario_detalle')
             ->where('idInventario', $idInventario)
             ->when(count($idsBienes) > 0, function ($query) use ($idsBienes) {
@@ -498,17 +490,25 @@ class InventarioController extends Controller
                     ];
                 }
 
+                $historialActivo = DB::table('historial_desactivacion_bien')
+                    ->select(
+                        'idBien',
+                        DB::raw('MAX(idHistorial) as idHistorial')
+                    )
+                    ->whereNull('fechaReactivacion')
+                    ->groupBy('idBien');
+
                 $bienes = DB::table('bien as b')
                     ->leftJoin('grupo as g', 'b.idGrupo', '=', 'g.idGrupo')
                     ->leftJoin('tipo as t', 'b.idTipo', '=', 't.idTipo')
                     ->leftJoin('marca as ma', 'b.idMarca', '=', 'ma.idMarca')
                     ->leftJoin('modelo as mo', 'b.idModelo', '=', 'mo.idModelo')
                     ->leftJoin('estado as e', 'b.idEstado', '=', 'e.idEstado')
-                    ->where('b.idSala', $inventario->sala_id)
-                    ->where(function ($query) {
-                        $query->where('b.st_registro', 1)
-                            ->orWhereNull('b.st_registro');
+                    ->leftJoinSub($historialActivo, 'ha', function ($join) {
+                        $join->on('b.idBien', '=', 'ha.idBien');
                     })
+                    ->leftJoin('historial_desactivacion_bien as h', 'ha.idHistorial', '=', 'h.idHistorial')
+                    ->where('b.idSala', $inventario->sala_id)
                     ->select(
                         'b.idBien',
                         'b.idGrupo',
@@ -524,38 +524,55 @@ class InventarioController extends Controller
                         'b.serieMedida',
                         'b.idEstado',
                         'e.nombre as nombreEstado',
-                        'b.otrasEspecificaciones'
+                        'b.otrasEspecificaciones',
+                        'b.st_registro',
+                        'h.motivo as motivoDesactivacion',
+                        'h.descripcion as descripcionDesactivacion',
+                        'h.fechaDesactivacion'
                     )
                     ->get();
 
                 foreach ($bienes as $bien) {
-                    $existe = DB::table('inventario_detalle')
+                    $detalleExistente = DB::table('inventario_detalle')
                         ->where('idInventario', $inventario->id)
                         ->where('idBien', $bien->idBien)
-                        ->exists();
+                        ->first();
 
-                    if (!$existe) {
-                        DB::table('inventario_detalle')->insert([
-                            'idInventario' => $inventario->id,
-                            'idBien' => $bien->idBien,
-                            'idGrupo' => $bien->idGrupo,
-                            'nombreGrupo' => $bien->nombreGrupo,
-                            'nroDRELM' => null,
-                            'cbi' => $bien->cbi,
-                            'idTipo' => $bien->idTipo,
-                            'nombreTipo' => $bien->nombreTipo,
-                            'descripcion' => $bien->descripcion,
-                            'idMarca' => $bien->idMarca,
-                            'nombreMarca' => $bien->nombreMarca,
-                            'idModelo' => $bien->idModelo,
-                            'nombreModelo' => $bien->nombreModelo,
-                            'serieMedida' => $bien->serieMedida,
-                            'idEstado' => $bien->idEstado,
-                            'nombreEstado' => $bien->nombreEstado,
-                            'otrasEspecificaciones' => $bien->otrasEspecificaciones,
-                            'st_registro' => 1,
-                            'fechaCreacion' => now()
-                        ]);
+                    $detalle = [
+                        'idInventario' => $inventario->id,
+                        'idBien' => $bien->idBien,
+                        'idGrupo' => $bien->idGrupo,
+                        'nombreGrupo' => $bien->nombreGrupo,
+                        'nroDRELM' => $detalleExistente->nroDRELM ?? null,
+                        'cbi' => $bien->cbi,
+                        'idTipo' => $bien->idTipo,
+                        'nombreTipo' => $bien->nombreTipo,
+                        'descripcion' => $bien->descripcion,
+                        'idMarca' => $bien->idMarca,
+                        'nombreMarca' => $bien->nombreMarca,
+                        'idModelo' => $bien->idModelo,
+                        'nombreModelo' => $bien->nombreModelo,
+                        'serieMedida' => $bien->serieMedida,
+                        'idEstado' => $bien->idEstado,
+                        'nombreEstado' => $bien->nombreEstado,
+                        'otrasEspecificaciones' => $bien->otrasEspecificaciones,
+                        'st_registro' => (int) ($bien->st_registro ?? 1),
+                        'motivoDesactivacion' => $bien->motivoDesactivacion,
+                        'descripcionDesactivacion' => $bien->descripcionDesactivacion,
+                        'fechaDesactivacion' => $bien->fechaDesactivacion
+                    ];
+
+                    if ($detalleExistente) {
+                        $detalle['fechaModificacion'] = now();
+
+                        DB::table('inventario_detalle')
+                            ->where('idInventario', $inventario->id)
+                            ->where('idBien', $bien->idBien)
+                            ->update($detalle);
+                    } else {
+                        $detalle['fechaCreacion'] = now();
+
+                        DB::table('inventario_detalle')->insert($detalle);
                     }
                 }
 

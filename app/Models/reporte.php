@@ -37,9 +37,9 @@ class Reporte
                 DB::raw("COALESCE(ti.observacion, '-') as OBSERVACION"),
                 DB::raw("(
                     SELECT COUNT(*)
-                    FROM bien AS b
-                    WHERE b.idSala = ti.sala_id
-                    AND b.st_registro = 1
+                    FROM inventario_detalle AS d
+                    WHERE d.idInventario = ti.id
+                    AND d.st_registro = 1
                 ) as CANTIDAD_DE_BIENES"),
                 'ti.estado as ESTADO'
             )
@@ -91,31 +91,24 @@ class Reporte
             return null;
         }
 
-        $bienes = DB::table('bien as b')
-            ->join('inventario_detalle as d', function ($join) use ($idInventario) {
-                $join->on('d.idBien', '=', 'b.idBien')
-                    ->where('d.idInventario', '=', $idInventario);
-            })
-            ->leftJoin('grupo as g', 'b.idGrupo', '=', 'g.idGrupo')
-            ->leftJoin('marca as m', 'b.idMarca', '=', 'm.idMarca')
-            ->leftJoin('modelo as mo', 'b.idModelo', '=', 'mo.idModelo')
-            ->leftJoin('estado as e', 'b.idEstado', '=', 'e.idEstado')
+        $bienes = DB::table('inventario_detalle as d')
             ->select(
-                'b.idBien',
-                DB::raw("COALESCE(g.nombre, 'SIN GRUPO') as GRUPO"),
+                'd.idBien',
+                DB::raw("COALESCE(NULLIF(TRIM(d.nombreGrupo), ''), 'SIN GRUPO') as GRUPO"),
                 DB::raw("COALESCE(NULLIF(TRIM(d.nroDRELM), ''), '-') as INV_DRELM"),
-                'b.cbi as CBI',
-                'b.descripcion as DESCRIPCION',
-                'm.nombre as MARCA',
-                'mo.nombre as MODELO',
-                'b.serieMedida as SERIE_MEDIDA',
-                'e.nombre as ESTADO',
-                'b.otrasEspecificaciones as OTRAS_ESPECIFICACIONES'
+                'd.cbi as CBI',
+                'd.descripcion as DESCRIPCION',
+                'd.nombreMarca as MARCA',
+                'd.nombreModelo as MODELO',
+                'd.serieMedida as SERIE_MEDIDA',
+                'd.nombreEstado as ESTADO',
+                DB::raw("COALESCE(d.otrasEspecificaciones, '-') as OTRAS_ESPECIFICACIONES")
             )
-            ->where('b.st_registro', 1)
-            ->orderBy('g.nombre')
-            ->orderBy('b.descripcion')
-            ->orderBy('b.cbi')
+            ->where('d.idInventario', $idInventario)
+            ->where('d.st_registro', 1)
+            ->orderBy('d.nombreGrupo')
+            ->orderBy('d.descripcion')
+            ->orderBy('d.cbi')
             ->get()
             ->toArray();
 
@@ -123,5 +116,36 @@ class Reporte
             'inventario' => $inventario,
             'bienes' => $bienes
         ];
+    }
+
+    public static function listarBienesDesactivados($idInventario, $idProgramaEstudio, $idSala)
+    {
+        return DB::table('inventario_detalle as d')
+            ->join('toma_inventarios as ti', 'd.idInventario', '=', 'ti.id')
+            ->join('sala as s', 'ti.sala_id', '=', 's.idSala')
+            ->select(
+                'd.idBien',
+                DB::raw("COALESCE(NULLIF(TRIM(d.nombreGrupo), ''), 'SIN GRUPO') as GRUPO"),
+                DB::raw("COALESCE(NULLIF(TRIM(d.nroDRELM), ''), '-') as INV_DRELM"),
+                'd.cbi as CBI',
+                'd.descripcion as DESCRIPCION',
+                'd.nombreMarca as MARCA',
+                'd.nombreModelo as MODELO',
+                'd.serieMedida as SERIE_MEDIDA',
+                DB::raw("'FUERA DE SERVICIO' as ESTADO"),
+                DB::raw("COALESCE(d.otrasEspecificaciones, '-') as OTRAS_ESPECIFICACIONES"),
+                'd.motivoDesactivacion as MOTIVO',
+                'd.descripcionDesactivacion as DESCRIPCION_MOTIVO',
+                'd.fechaDesactivacion as FECHA_DESACTIVACION'
+            )
+            ->where('d.idInventario', $idInventario)
+            ->where('d.st_registro', 0)
+            ->where('s.idProgramaEstudio', $idProgramaEstudio)
+            ->where('ti.sala_id', $idSala)
+            ->orderBy('d.nombreGrupo')
+            ->orderBy('d.descripcion')
+            ->orderBy('d.cbi')
+            ->get()
+            ->toArray();
     }
 }

@@ -12,6 +12,10 @@ class ReporteExport implements FromArray, WithEvents, WithColumnWidths, WithTitl
 {
     protected $informe;
     protected $filasGrupo = [];
+    protected $filasBienesDesactivados = [];
+    protected $filasMotivo = [];
+    protected $filaSeccionDesactivados = 0;
+    protected $filaEncabezadoDesactivados = 0;
     protected $filaEncabezado = 10;
     protected $filaPie = 0;
 
@@ -24,6 +28,7 @@ class ReporteExport implements FromArray, WithEvents, WithColumnWidths, WithTitl
     {
         $inventario = $this->informe['inventario'];
         $bienes = $this->informe['bienes'];
+        $bienesDesactivados = $this->informe['bienesDesactivados'] ?? [];
 
         $filas = [
             ['INSTITUTO DE EDUCACIÓN SUPERIOR TECNOLÓGICO PÚBLICO', '', '', '', '', '', '', '', '', ''],
@@ -53,16 +58,20 @@ class ReporteExport implements FromArray, WithEvents, WithColumnWidths, WithTitl
         $grupoActual = null;
 
         foreach ($bienes as $bien) {
-            $grupo = $bien->GRUPO ?? 'SIN GRUPO';
+            $grupo = trim((string) ($bien->GRUPO ?? ''));
 
-            if ($grupo !== $grupoActual) {
-                $filaGrupo = array_fill(0, 10, '');
-                $filaGrupo[1] = 'GRUPO: ' . $grupo;
+            if ($grupo !== '' && strtoupper($grupo) !== 'SIN GRUPO') {
+                if ($grupo !== $grupoActual) {
+                    $filaGrupo = array_fill(0, 10, '');
+                    $filaGrupo[1] = 'GRUPO: ' . $grupo;
 
-                $filas[] = $filaGrupo;
-                $this->filasGrupo[] = count($filas);
+                    $filas[] = $filaGrupo;
+                    $this->filasGrupo[] = count($filas);
 
-                $grupoActual = $grupo;
+                    $grupoActual = $grupo;
+                }
+            } else {
+                $grupoActual = null;
             }
 
             $numero++;
@@ -79,6 +88,84 @@ class ReporteExport implements FromArray, WithEvents, WithColumnWidths, WithTitl
                 $bien->ESTADO ?? '-',
                 $bien->OTRAS_ESPECIFICACIONES ?? '-'
             ];
+        }
+
+        if (count($bienesDesactivados) > 0) {
+            $filas[] = ['', '', '', '', '', '', '', '', '', ''];
+            $filas[] = ['BIENES FUERA DE SERVICIO', '', '', '', '', '', '', '', '', ''];
+            $this->filaSeccionDesactivados = count($filas);
+
+            $filas[] = [
+                'N°',
+                'GRUPO',
+                'INV. DRELM',
+                'CBI',
+                'DESCRIPCIÓN DEL BIEN',
+                'MARCA',
+                'MODELO',
+                'SERIE / MEDIDA',
+                'ESTADO',
+                'OTRAS ESPECIFICACIONES'
+            ];
+
+            $this->filaEncabezadoDesactivados = count($filas);
+
+            $numeroDesactivado = 0;
+
+            foreach ($bienesDesactivados as $bien) {
+                $numeroDesactivado++;
+
+                $grupoDesactivado = trim((string) ($bien->GRUPO ?? ''));
+
+                if ($grupoDesactivado === '') {
+                    $grupoDesactivado = 'SIN GRUPO';
+                }
+
+                $filas[] = [
+                    $numeroDesactivado,
+                    $grupoDesactivado,
+                    $bien->INV_DRELM ?? '-',
+                    $bien->CBI ?? '-',
+                    $bien->DESCRIPCION ?? '-',
+                    $bien->MARCA ?? '-',
+                    $bien->MODELO ?? '-',
+                    $bien->SERIE_MEDIDA ?? '-',
+                    'DESACTIVADO',
+                    $bien->OTRAS_ESPECIFICACIONES ?? '-'
+                ];
+
+                $this->filasBienesDesactivados[] = count($filas);
+
+                $motivo = ($bien->MOTIVO ?? '') === 'FUERA_SERVICIO'
+                    ? 'FUERA DE SERVICIO'
+                    : 'OTRO MOTIVO';
+
+                $descripcion = $bien->DESCRIPCION_MOTIVO ?? '-';
+                $fecha = $bien->FECHA_DESACTIVACION ?? '-';
+
+                if ($fecha !== '-') {
+                    $fechaConvertida = strtotime($fecha);
+
+                    if ($fechaConvertida !== false) {
+                        $fecha = date('d/m/Y H:i', $fechaConvertida);
+                    }
+                }
+
+                $filas[] = [
+                    'DETALLE DE DESACTIVACIÓN',
+                    'MOTIVO: ' . $motivo,
+                    '',
+                    '',
+                    'DESCRIPCIÓN: ' . $descripcion,
+                    '',
+                    '',
+                    '',
+                    'FECHA: ' . $fecha,
+                    ''
+                ];
+
+                $this->filasMotivo[] = count($filas);
+            }
         }
 
         $filas[] = ['ESTADOS: 1 = NUEVO | 2 = BUENO | 3 = REGULAR | 4 = MALO', '', '', '', '', '', '', '', '', ''];
@@ -243,6 +330,96 @@ class ReporteExport implements FromArray, WithEvents, WithColumnWidths, WithTitl
                     ]);
 
                     $hoja->getRowDimension($fila)->setRowHeight(22);
+                }
+
+                if ($this->filaSeccionDesactivados > 0) {
+                    $hoja->mergeCells(
+                        "A{$this->filaSeccionDesactivados}:J{$this->filaSeccionDesactivados}"
+                    );
+
+                    $hoja->getStyle(
+                        "A{$this->filaSeccionDesactivados}:J{$this->filaSeccionDesactivados}"
+                    )->applyFromArray([
+                        'font' => [
+                            'bold' => true,
+                            'size' => 11,
+                            'color' => ['rgb' => '1F3B64']
+                        ],
+                        'fill' => [
+                            'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                            'startColor' => ['rgb' => 'DCE6F1']
+                        ],
+                        'alignment' => [
+                            'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                            'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER
+                        ]
+                    ]);
+
+                    $hoja->getRowDimension($this->filaSeccionDesactivados)->setRowHeight(25);
+
+                    $hoja->getStyle(
+                        "A{$this->filaEncabezadoDesactivados}:J{$this->filaEncabezadoDesactivados}"
+                    )->applyFromArray([
+                        'font' => [
+                            'bold' => true,
+                            'color' => ['rgb' => 'FFFFFF'],
+                            'size' => 10
+                        ],
+                        'fill' => [
+                            'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                            'startColor' => ['rgb' => '1F5FA8']
+                        ],
+                        'alignment' => [
+                            'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                            'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                            'wrapText' => true
+                        ],
+                        'borders' => [
+                            'allBorders' => [
+                                'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                                'color' => ['rgb' => 'FFFFFF']
+                            ]
+                        ]
+                    ]);
+
+                    $hoja->getRowDimension($this->filaEncabezadoDesactivados)->setRowHeight(35);
+                }
+
+                foreach ($this->filasBienesDesactivados as $fila) {
+                    $hoja->getStyle("A{$fila}:J{$fila}")->applyFromArray([
+                        'fill' => [
+                            'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                            'startColor' => ['rgb' => 'F2F2F2']
+                        ],
+                        'font' => [
+                            'color' => ['rgb' => '555555']
+                        ]
+                    ]);
+                }
+
+                foreach ($this->filasMotivo as $fila) {
+                    $hoja->mergeCells("B{$fila}:D{$fila}");
+                    $hoja->mergeCells("E{$fila}:H{$fila}");
+                    $hoja->mergeCells("I{$fila}:J{$fila}");
+
+                    $hoja->getStyle("A{$fila}:J{$fila}")->applyFromArray([
+                        'font' => [
+                            'italic' => true,
+                            'size' => 9,
+                            'color' => ['rgb' => '666666']
+                        ],
+                        'fill' => [
+                            'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                            'startColor' => ['rgb' => 'F8F8F8']
+                        ],
+                        'alignment' => [
+                            'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                            'wrapText' => true
+                        ]
+                    ]);
+
+                    $hoja->getStyle("A{$fila}")->getFont()->setBold(true);
+                    $hoja->getRowDimension($fila)->setRowHeight(30);
                 }
 
                 $hoja->getStyle("A{$ultimaFila}:J{$ultimaFila}")->applyFromArray([

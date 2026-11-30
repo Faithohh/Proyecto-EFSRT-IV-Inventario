@@ -80,6 +80,12 @@ class ReporteController extends Controller
                 ], 404);
             }
 
+            $informe['bienesDesactivados'] = Reporte::listarBienesDesactivados(
+                $idInventario,
+                $idProgramaEstudio,
+                $informe['inventario']->sala_id
+            );
+
             return response()->json([
                 'ok' => true,
                 'data' => $informe
@@ -106,6 +112,12 @@ class ReporteController extends Controller
                 abort(404, 'No se encontró el informe del inventario.');
             }
 
+            $informe['bienesDesactivados'] = Reporte::listarBienesDesactivados(
+                $idInventario,
+                $idProgramaEstudio,
+                $informe['inventario']->sala_id
+            );
+
             $nombreArchivo = 'Informe_Inventario_' . $informe['inventario']->INVENTARIO . '.xlsx';
 
             return Excel::download(new ReporteExport($informe), $nombreArchivo);
@@ -126,11 +138,18 @@ class ReporteController extends Controller
                 abort(404, 'No se encontró el informe del inventario.');
             }
 
+            $informe['bienesDesactivados'] = Reporte::listarBienesDesactivados(
+                $idInventario,
+                $idProgramaEstudio,
+                $informe['inventario']->sala_id
+            );
+
             $nombreArchivo = 'Informe_Inventario_' . $informe['inventario']->INVENTARIO . '.pdf';
 
             $pdf = Pdf::loadView('pdf', [
                 'informe' => $informe
             ])->setPaper('a4', 'landscape');
+
             return $pdf->download($nombreArchivo);
         } catch (Exception $e) {
             abort(500, 'No se pudo generar el archivo PDF.');

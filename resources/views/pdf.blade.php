@@ -87,6 +87,12 @@
             padding: 6px 6px;
         }
 
+        .tabla tr.fila-motivo td {
+            background-color: #f2f2f2;
+            text-align: left;
+            padding: 5px 6px;
+        }
+
         .tabla tr {
             page-break-inside: avoid;
         }
@@ -193,6 +199,74 @@
             @empty
                 <tr>
                     <td colspan="9">No existen bienes registrados en este inventario.</td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <div class="seccion">
+        BIENES FUERA DE SERVICIO
+    </div>
+
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>N°</th>
+                <th>INV. DRELM</th>
+                <th>CBI</th>
+                <th>DESCRIPCIÓN</th>
+                <th>MARCA</th>
+                <th>MODELO</th>
+                <th>SERIE / MEDIDA</th>
+                <th>ESTADO</th>
+                <th>OTRAS ESPECIFICACIONES</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @php
+                $grupoActual = null;
+                $numero = 0;
+            @endphp
+
+            @forelse ($informe['bienesDesactivados'] as $bien)
+                @php $grupo = $bien->GRUPO ?? 'SIN GRUPO'; @endphp
+
+                @if ($grupo !== $grupoActual)
+                    <tr class="fila-grupo">
+                        <td colspan="9">GRUPO: {{ $grupo }}</td>
+                    </tr>
+                    @php $grupoActual = $grupo; @endphp
+                @endif
+
+                @php $numero++; @endphp
+
+                <tr>
+                    <td>{{ $numero }}</td>
+                    <td>{{ $bien->INV_DRELM }}</td>
+                    <td>{{ $bien->CBI }}</td>
+                    <td class="descripcion">{{ $bien->DESCRIPCION }}</td>
+                    <td>{{ $bien->MARCA }}</td>
+                    <td>{{ $bien->MODELO }}</td>
+                    <td>{{ $bien->SERIE_MEDIDA }}</td>
+                    <td>{{ $bien->ESTADO }}</td>
+                    <td>{{ $bien->OTRAS_ESPECIFICACIONES }}</td>
+                </tr>
+                <tr class="fila-motivo">
+                    <td colspan="9">
+                        <strong>MOTIVO:</strong>
+                        {{ $bien->MOTIVO == 'FUERA_SERVICIO' ? 'FUERA DE SERVICIO' : 'OTRO MOTIVO' }}
+                        &nbsp;&nbsp;
+                        <strong>DESCRIPCIÓN:</strong>
+                        {{ $bien->DESCRIPCION_MOTIVO ?: '-' }}
+                        &nbsp;&nbsp;
+                        <strong>FECHA:</strong>
+                        {{ $bien->FECHA_DESACTIVACION }}
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="9">No existen bienes desactivados.</td>
                 </tr>
             @endforelse
         </tbody>

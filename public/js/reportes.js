@@ -122,8 +122,6 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    
-
     // Exportar PDF
     const btnExportarPDF = document.getElementById("btnExportarPDF");
 
@@ -145,7 +143,6 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-
     // Exportar Excel
     const btnExportarExcel = document.getElementById("btnExportarExcel");
 
@@ -166,7 +163,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 "/reportes/exportar-excel/" + encodeURIComponent(combo.value);
         });
     }
-
 
     function cargarInforme(idInventario) {
         document.getElementById("contenedorReporte").innerHTML = `
@@ -211,10 +207,12 @@ document.addEventListener("DOMContentLoaded", function () {
     function mostrarInforme(data) {
         const inventario = data.inventario;
         const bienes = data.bienes || [];
+        const bienesDesactivados = data.bienesDesactivados || [];
 
         const fechaActual = obtenerFechaActual();
 
         const totalBienes = bienes.length;
+        const totalBienesDesactivados = bienesDesactivados.length;
 
         let html = "";
 
@@ -432,6 +430,17 @@ document.addEventListener("DOMContentLoaded", function () {
                     font-size: 10px;
                     font-weight: 600;
                     white-space: nowrap;
+                }
+
+                .reporte-fila-motivo td {
+                    background: #f2f4f7;
+                    text-align: left;
+                    padding: 8px 10px;
+                    font-size: 10px;
+                }
+
+                .reporte-fila-motivo strong {
+                    color: #1f4e79;
                 }
 
                 .reporte-total {
@@ -662,6 +671,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 </div>
 
+                <div class="reporte-seccion-titulo" style="margin-top: 30px;">
+                    Bienes fuera de servicio
+                </div>
+
+                ${generarTablaBienesDesactivados(bienesDesactivados)}
+
+                <div class="reporte-total">
+
+                    <div class="reporte-total-box">
+
+                        Total de bienes fuera de servicio:
+                        <strong>${totalBienesDesactivados}</strong>
+
+                    </div>
+
+                </div>
+
                 <div class="reporte-observacion">
 
                     <strong>Observaciones:</strong>
@@ -777,6 +803,135 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     <td>
                         ${escapeHtml(bien.OTRAS_ESPECIFICACIONES || "-")}
+                    </td>
+
+                </tr>
+            `;
+        });
+
+        html += `
+                </tbody>
+            </table>
+        </div>
+        </div>
+        `;
+
+        return html;
+    }
+
+    function generarTablaBienesDesactivados(bienes) {
+        if (!bienes || bienes.length === 0) {
+            return `
+                <div class="reporte-sin-datos">
+                    No existen bienes desactivados en esta sala.
+                </div>
+            `;
+        }
+
+        let html = "";
+
+        let grupoActual = null;
+
+        bienes.forEach(function (bien) {
+            const grupo = bien.GRUPO || "SIN GRUPO";
+
+            if (grupo !== grupoActual) {
+                if (grupoActual !== null) {
+                    html += `
+                        </tbody>
+                        </table>
+                        </div>
+                    `;
+                }
+
+                grupoActual = grupo;
+
+                html += `
+                    <div class="reporte-grupo">
+
+                        <div class="reporte-grupo-titulo">
+                            Grupo: ${escapeHtml(grupo)}
+                        </div>
+
+                        <div class="table-responsive">
+
+                            <table class="reporte-tabla">
+
+                                <thead>
+
+                                    <tr>
+                                        <th>INV DRELM</th>
+                                        <th>CBI</th>
+                                        <th>DESCRIPCIÓN</th>
+                                        <th>MARCA</th>
+                                        <th>MODELO</th>
+                                        <th>SERIE / MEDIDA</th>
+                                        <th>ESTADO</th>
+                                        <th>OTRAS ESPEC.</th>
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+                `;
+            }
+
+            html += `
+                <tr>
+
+                    <td>
+                        ${escapeHtml(bien.INV_DRELM || "-")}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(bien.CBI || "-")}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(bien.DESCRIPCION || "-")}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(bien.MARCA || "-")}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(bien.MODELO || "-")}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(bien.SERIE_MEDIDA || "-")}
+                    </td>
+
+                    <td>
+                        <span class="reporte-estado">
+                            ${escapeHtml(bien.ESTADO || "DESACTIVADO")}
+                        </span>
+                    </td>
+
+                    <td>
+                        ${escapeHtml(bien.OTRAS_ESPECIFICACIONES || "-")}
+                    </td>
+
+                </tr>
+
+                <tr class="reporte-fila-motivo">
+
+                    <td colspan="8">
+
+                        <strong>MOTIVO:</strong>
+                        ${escapeHtml(bien.MOTIVO === "FUERA_SERVICIO" ? "FUERA DE SERVICIO" : "OTRO MOTIVO")}
+
+                        &nbsp;&nbsp;
+
+                        <strong>DESCRIPCIÓN:</strong>
+                        ${escapeHtml(bien.DESCRIPCION_MOTIVO || "-")}
+
+                        &nbsp;&nbsp;
+
+                        <strong>FECHA:</strong>
+                        ${formatearFecha(bien.FECHA_DESACTIVACION)}
+
                     </td>
 
                 </tr>
